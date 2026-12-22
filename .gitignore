@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.DS_Store
+
+# Testing
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Experiments
+mlruns/
+mlartifacts/
+mlflow.db
+outputs/
+multirun/
+
+# Models
+*.keras
+*.h5
+
+# Secrets
+.env
