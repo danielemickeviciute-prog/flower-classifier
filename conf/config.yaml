@@ -1,0 +1,17 @@
+seed: 123
+
+data:
+  url: https://storage.googleapis.com/download.tensorflow.org/example_images/flower_photos.tgz
+  output_dir: data/flowers
+  height: 180
+  width: 180
+  batch_size: 32
+  validation_size: 0.15
+  test_size: 0.15
+  copies_per_image: 2
+
+augmentation:
+  rotation: 0.2
+  zoom: 0.15
+  contrast: 0.15
+  flip: horizontal

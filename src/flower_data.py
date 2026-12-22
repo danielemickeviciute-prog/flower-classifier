@@ -1,106 +1,125 @@
-import os
-import pathlib
-import cv2
-import numpy as np
+import shutil
+import tarfile
+import tempfile
+from pathlib import Path
+from urllib.request import urlretrieve
+
+import hydra
 import tensorflow as tf
+from hydra.utils import to_absolute_path
+from omegaconf import DictConfig
+from sklearn.model_selection import train_test_split
 from tensorflow import keras
 from tensorflow.keras import layers
 
 
-HEIGHT, WIDTH = 180, 180
-# Images are loaded a bit larger than the target size so RandomCrop has room to crop from.
-LOAD_HEIGHT, LOAD_WIDTH = HEIGHT + 20, WIDTH + 20
-TRAINING_BATCH_SIZE = 32
-DATASET_DIRNAME = "flower_photos"
-AUGMENTED_DIRNAME = "flower_photos_augmented"
-COPIES_PER_IMAGE = 5
+def download_flowers_data(url: str, download_dir: Path) -> Path:
+    """Download and extract the original flower dataset."""
+    archive = download_dir / "flower_photos.tgz"
+    urlretrieve(url, archive)
+
+    with tarfile.open(archive, "r:gz") as file:
+        file.extractall(download_dir, filter="data")
+
+    return download_dir / "flower_photos"
 
 
-def download_flowers_data():
-    """Download the flower photos dataset and return its local path."""
-    flowers_url = "https://storage.googleapis.com/download.tensorflow.org/example_images/flower_photos.tgz"
-    extracted_dir = tf.keras.utils.get_file(DATASET_DIRNAME, origin=flowers_url, untar=True)
-    # The archive's own top-level folder is also called "flower_photos", so the actual
-    # class subfolders live one level deeper than what get_file() returns.
-    flowers_data = pathlib.Path(extracted_dir) / DATASET_DIRNAME
-    print(flowers_data)
-    return flowers_data
+def collect_images(dataset_dir: Path) -> tuple[list[Path], list[str]]:
+    """Collect image paths and their corresponding class labels."""
+    images = []
+    labels = []
+
+    for class_dir in sorted(dataset_dir.iterdir()):
+        if not class_dir.is_dir():
+            continue
+
+        for image_path in sorted(class_dir.iterdir()):
+            if image_path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+                images.append(image_path)
+                labels.append(class_dir.name)
+
+    return images, labels
 
 
-def build_augmentation():
-    """Data augmentation used to generate extra training images: random rotation + random crop."""
+def split_dataset(images: list[Path], labels: list[str], cfg: DictConfig) -> dict:
+    """Split original images into training, validation and test sets."""
+    holdout_size = cfg.data.validation_size + cfg.data.test_size
+
+    train_images, holdout_images, train_labels, holdout_labels = train_test_split(
+        images, labels, test_size=holdout_size, random_state=cfg.seed, stratify=labels
+    )
+
+    test_ratio = cfg.data.test_size / holdout_size
+
+    val_images, test_images, val_labels, test_labels = train_test_split(
+        holdout_images, holdout_labels, test_size=test_ratio,
+        random_state=cfg.seed, stratify=holdout_labels
+    )
+
+    return {
+        "train": (train_images, train_labels),
+        "validation": (val_images, val_labels),
+        "test": (test_images, test_labels),
+    }
+
+
+def build_augmentation(cfg: DictConfig) -> keras.Sequential:
+    """Create the image augmentation pipeline."""
     return keras.Sequential([
-        layers.RandomRotation(0.2),
-        layers.RandomCrop(HEIGHT, WIDTH),
+        layers.RandomFlip(cfg.augmentation.flip),
+        layers.RandomRotation(cfg.augmentation.rotation),
+        layers.RandomZoom(cfg.augmentation.zoom),
+        layers.RandomContrast(cfg.augmentation.contrast),
     ], name="data_augmentation")
 
 
-def augment_and_save_dataset(flowers_data, output_dir=None, copies_per_image=COPIES_PER_IMAGE):
-    """Expand the flower photos dataset on disk.
+def save_dataset(splits: dict, output_dir: Path, cfg: DictConfig) -> None:
+    """Save original images and augment only the training dataset."""
+    augmentation = build_augmentation(cfg)
+    image_size = (cfg.data.height, cfg.data.width)
 
-    For every original image, save a (center-cropped) copy of the original plus
-    `copies_per_image` randomly rotated/cropped copies into a new directory that
-    mirrors the original class-subfolder structure. Returns the new directory.
-    """
-    output_dir = pathlib.Path(output_dir) if output_dir else flowers_data.parent / AUGMENTED_DIRNAME
-    augmentation = build_augmentation()
-    center_crop = layers.CenterCrop(HEIGHT, WIDTH)
+    for split_name, (images, labels) in splits.items():
+        for image_path, label in zip(images, labels):
+            class_dir = output_dir / split_name / label
+            class_dir.mkdir(parents=True, exist_ok=True)
 
-    class_dirs = [d for d in flowers_data.iterdir() if d.is_dir()]
-    for class_dir in class_dirs:
-        out_class_dir = output_dir / class_dir.name
-        out_class_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(image_path, class_dir / image_path.name)
 
-        for image_path in class_dir.glob('*'):
-            image = cv2.imread(str(image_path))
-            if image is None:
+            if split_name != "train":
                 continue
-            image_resized = cv2.resize(image, (LOAD_WIDTH, LOAD_HEIGHT))
-            batch = np.expand_dims(image_resized, axis=0)
 
-            original_cropped = center_crop(batch).numpy()[0]
-            original_cropped = np.clip(original_cropped, 0, 255).astype(np.uint8)
-            cv2.imwrite(str(out_class_dir / image_path.name), original_cropped)
+            image = keras.utils.load_img(image_path, target_size=image_size)
+            image_array = keras.utils.img_to_array(image)
+            batch = tf.expand_dims(image_array, axis=0)
 
-            for i in range(copies_per_image):
-                augmented = augmentation(batch, training=True).numpy()[0]
-                augmented = np.clip(augmented, 0, 255).astype(np.uint8)
-                augmented_path = out_class_dir / f"{image_path.stem}_aug{i}{image_path.suffix}"
-                cv2.imwrite(str(augmented_path), augmented)
+            for i in range(cfg.data.copies_per_image):
+                augmented = augmentation(batch, training=True)[0]
+                augmented = tf.clip_by_value(augmented, 0, 255)
+                filename = f"{image_path.stem}_aug{i}.jpg"
 
-    print(f"Expanded dataset saved to {output_dir}")
-    return output_dir
+                keras.utils.save_img(class_dir / filename, augmented.numpy(), scale=False)
 
 
-def get_augmented_data_dir():
-    """Path where augment_and_save_dataset() writes the augmented dataset by default.
+@hydra.main(version_base=None, config_path="../conf", config_name="config")
+def main(cfg: DictConfig) -> None:
+    """Download, split and augment the flower dataset."""
+    keras.utils.set_random_seed(cfg.seed)
+    output_dir = Path(to_absolute_path(cfg.data.output_dir))
 
-    Does not create or download anything - the dataset must already have been
-    built on disk, e.g. by running this module standalone (`python flower_data.py`).
-    """
-    keras_cache_dir = pathlib.Path(os.path.expanduser('~')) / '.keras' / 'datasets'
-    return keras_cache_dir / DATASET_DIRNAME / AUGMENTED_DIRNAME
+    if output_dir.exists():
+        raise FileExistsError(f"Dataset already exists: {output_dir}")
 
+    with tempfile.TemporaryDirectory() as temp_dir:
+        dataset_dir = download_flowers_data(cfg.data.url, Path(temp_dir))
+        images, labels = collect_images(dataset_dir)
+        splits = split_dataset(images, labels, cfg)
+        save_dataset(splits, output_dir, cfg)
 
-def load_datasets(flowers_data):
-    """Build the training and validation datasets from a (possibly augmented) flower photos directory."""
-    train_set, validation_set = tf.keras.preprocessing.image_dataset_from_directory(
-        flowers_data,
-        validation_split=0.2,
-        subset="both",
-        seed=123,
-        image_size=(HEIGHT, WIDTH),
-        batch_size=TRAINING_BATCH_SIZE)
-    image_cat = train_set.class_names
-    print(image_cat)
+    print("\nDataset preparation completed!")
 
-    return train_set, validation_set, image_cat
-
-
-def main():
-    """Standalone entry point: download the flower photos and build the augmented dataset on disk."""
-    flowers_data = download_flowers_data()
-    augment_and_save_dataset(flowers_data)
+    for split_name in splits:
+        count = sum(1 for path in (output_dir / split_name).rglob("*") if path.is_file())
+        print(f"{split_name}: {count} images")
 
 
 if __name__ == "__main__":

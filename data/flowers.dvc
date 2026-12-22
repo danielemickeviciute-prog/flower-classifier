@@ -1,0 +1,6 @@
+outs:
+- md5: fe62a159065249a9ceb67c8078cd9774.dir
+  size: 272519664
+  nfiles: 8808
+  hash: md5
+  path: flowers
