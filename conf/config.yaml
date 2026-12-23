@@ -28,6 +28,7 @@ paths:
   model_dir: models
   model_name: flower_classifier.keras
   labels_name: classes.json
+  report_dir: reports
 
 mlflow:
   tracking_uri: http://127.0.0.1:5000
@@ -35,3 +36,10 @@ mlflow:
 
 tuning:
   n_trials: 5
+  startup_trials: 2
+  epochs: 5
+  dense_units: [128, 256, 512]
+  dropout_min: 0.2
+  dropout_max: 0.5
+  learning_rate_min: 0.00001
+  learning_rate_max: 0.001

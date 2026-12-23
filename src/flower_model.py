@@ -7,7 +7,7 @@ from tensorflow.keras import layers
 
 
 def load_datasets(cfg: DictConfig):
-    """Load the prepared training, validation and test datasets."""
+    """Loaded the prepared training, validation and test datasets."""
     data_dir = Path(to_absolute_path(cfg.data.output_dir))
     image_size = (cfg.data.height, cfg.data.width)
 
@@ -46,7 +46,7 @@ def load_datasets(cfg: DictConfig):
 
 
 def build_model(cfg: DictConfig, num_classes: int) -> keras.Model:
-    """Build a flower classifier using MobileNetV2 transfer learning."""
+    """Built a flower classifier using MobileNetV2 transfer learning."""
     input_shape = (cfg.data.height, cfg.data.width, 3)
 
     backbone = keras.applications.MobileNetV2(
@@ -79,7 +79,7 @@ def build_model(cfg: DictConfig, num_classes: int) -> keras.Model:
 
 
 def train_model(model: keras.Model, train_set, validation_set, cfg: DictConfig):
-    """Train the model with early stopping."""
+    """Trained the model with early stopping."""
     early_stopping = keras.callbacks.EarlyStopping(
         monitor="val_loss",
         patience=cfg.model.patience,

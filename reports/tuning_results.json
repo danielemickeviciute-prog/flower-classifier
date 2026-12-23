@@ -1,0 +1,16 @@
+{
+  "baseline_accuracy": 0.8581818342208862,
+  "best_trial_accuracy": 0.889090895652771,
+  "best_trial_parameters": {
+    "dense_units": 128,
+    "dropout": 0.3653944307248674,
+    "learning_rate": 0.0002747501508681121
+  },
+  "selected_model": "optuna_trial_0",
+  "selected_accuracy": 0.889090895652771,
+  "selected_parameters": {
+    "dense_units": 128,
+    "dropout": 0.3653944307248674,
+    "learning_rate": 0.0002747501508681121
+  }
+}

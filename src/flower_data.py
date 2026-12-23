@@ -14,7 +14,7 @@ from tensorflow.keras import layers
 
 
 def download_flowers_data(url: str, download_dir: Path) -> Path:
-    """Download and extract the original flower dataset."""
+    """Downloaded and extracted the original flower dataset."""
     archive = download_dir / "flower_photos.tgz"
     urlretrieve(url, archive)
 
@@ -25,7 +25,7 @@ def download_flowers_data(url: str, download_dir: Path) -> Path:
 
 
 def collect_images(dataset_dir: Path) -> tuple[list[Path], list[str]]:
-    """Collect image paths and their corresponding class labels."""
+    """Collected image paths and their corresponding class labels."""
     images = []
     labels = []
 
@@ -64,7 +64,7 @@ def split_dataset(images: list[Path], labels: list[str], cfg: DictConfig) -> dic
 
 
 def build_augmentation(cfg: DictConfig) -> keras.Sequential:
-    """Create the image augmentation pipeline."""
+    """Created the image augmentation pipeline."""
     return keras.Sequential([
         layers.RandomFlip(cfg.augmentation.flip),
         layers.RandomRotation(cfg.augmentation.rotation),
@@ -74,7 +74,7 @@ def build_augmentation(cfg: DictConfig) -> keras.Sequential:
 
 
 def save_dataset(splits: dict, output_dir: Path, cfg: DictConfig) -> None:
-    """Save original images and augment only the training dataset."""
+    """Saved original images and augment only the training dataset."""
     augmentation = build_augmentation(cfg)
     image_size = (cfg.data.height, cfg.data.width)
 
@@ -102,7 +102,7 @@ def save_dataset(splits: dict, output_dir: Path, cfg: DictConfig) -> None:
 
 @hydra.main(version_base=None, config_path="../conf", config_name="config")
 def main(cfg: DictConfig) -> None:
-    """Download, split and augment the flower dataset."""
+    """Downloaded, split and augment the flower dataset."""
     keras.utils.set_random_seed(cfg.seed)
     output_dir = Path(to_absolute_path(cfg.data.output_dir))
 

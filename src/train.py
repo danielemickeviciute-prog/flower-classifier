@@ -12,13 +12,13 @@ from src.flower_model import build_model, load_datasets, train_model
 
 
 def configure_mlflow(cfg: DictConfig) -> None:
-    """Connect to MLflow and select the experiment."""
+    """Connected to MLflow and select the experiment."""
     mlflow.set_tracking_uri(cfg.mlflow.tracking_uri)
     mlflow.set_experiment(cfg.mlflow.experiment_name)
 
 
 def log_training_history(history) -> None:
-    """Log training and validation metrics for every epoch."""
+    """Logged training and validation metrics for every epoch."""
     for epoch in range(len(history.history["loss"])):
         metrics = {
             name: float(values[epoch])
@@ -29,7 +29,7 @@ def log_training_history(history) -> None:
 
 
 def log_training_plots(history) -> None:
-    """Generate and log accuracy and loss plots."""
+    """Generated and log accuracy and loss plots."""
     for metric in ["accuracy", "loss"]:
         fig, ax = plt.subplots()
 
@@ -47,7 +47,7 @@ def log_training_plots(history) -> None:
 
 def run_training(cfg: DictConfig, train_set, validation_set, class_names: list,
                  run_name: str, output_dir: Path) -> float:
-    """Train, evaluate and record a model experiment."""
+    """Trained, evaluate and record a model experiment."""
     keras.backend.clear_session()
     keras.utils.set_random_seed(cfg.seed)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -93,7 +93,7 @@ def run_training(cfg: DictConfig, train_set, validation_set, class_names: list,
 
 @hydra.main(version_base=None, config_path="../conf", config_name="config")
 def main(cfg: DictConfig) -> None:
-    """Execute the baseline training experiment."""
+    """Executed the baseline training experiment."""
     configure_mlflow(cfg)
     keras.utils.set_random_seed(cfg.seed)
 
