@@ -15,3 +15,23 @@ augmentation:
   zoom: 0.15
   contrast: 0.15
   flip: horizontal
+
+model:
+  weights: imagenet
+  dense_units: 256
+  dropout: 0.3
+  learning_rate: 0.001
+  epochs: 5
+  patience: 2
+
+paths:
+  model_dir: models
+  model_name: flower_classifier.keras
+  labels_name: classes.json
+
+mlflow:
+  tracking_uri: http://127.0.0.1:5000
+  experiment_name: flower-classifier
+
+tuning:
+  n_trials: 5

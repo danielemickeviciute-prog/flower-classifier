@@ -1,68 +1,94 @@
-import cv2
-import numpy as np
 import tensorflow as tf
+from hydra.utils import to_absolute_path
+from omegaconf import DictConfig
+from pathlib import Path
 from tensorflow import keras
-from keras.layers import Dense
-from keras.optimizers import Adam
-
-from flower_data import HEIGHT, WIDTH, get_augmented_data_dir, load_datasets
+from tensorflow.keras import layers
 
 
-def build_model():
-    """Build and compile the transfer-learning model based on MobileNetV2 (a much smaller/lighter backbone than ResNet101)."""
-    imported_model = tf.keras.applications.MobileNetV2(
+def load_datasets(cfg: DictConfig):
+    """Load the prepared training, validation and test datasets."""
+    data_dir = Path(to_absolute_path(cfg.data.output_dir))
+    image_size = (cfg.data.height, cfg.data.width)
+
+    train_set = keras.utils.image_dataset_from_directory(
+        data_dir / "train",
+        image_size=image_size,
+        batch_size=cfg.data.batch_size,
+        shuffle=True,
+        seed=cfg.seed
+    )
+
+    class_names = train_set.class_names
+
+    validation_set = keras.utils.image_dataset_from_directory(
+        data_dir / "validation",
+        image_size=image_size,
+        batch_size=cfg.data.batch_size,
+        class_names=class_names,
+        shuffle=False
+    )
+
+    test_set = keras.utils.image_dataset_from_directory(
+        data_dir / "test",
+        image_size=image_size,
+        batch_size=cfg.data.batch_size,
+        class_names=class_names,
+        shuffle=False
+    )
+
+    return (
+        train_set.prefetch(1),
+        validation_set.prefetch(1),
+        test_set.prefetch(1),
+        class_names
+    )
+
+
+def build_model(cfg: DictConfig, num_classes: int) -> keras.Model:
+    """Build a flower classifier using MobileNetV2 transfer learning."""
+    input_shape = (cfg.data.height, cfg.data.width, 3)
+
+    backbone = keras.applications.MobileNetV2(
         include_top=False,
-        input_shape=(180, 180, 3),
-        pooling='avg', classes=5,
-        weights='imagenet')
-    for layer in imported_model.layers:
-        layer.trainable = False
+        input_shape=input_shape,
+        pooling="avg",
+        weights=cfg.model.weights
+    )
 
-    imported_model.summary()
+    backbone.trainable = False
 
-    dnn_model = keras.Sequential()
-    dnn_model.add(imported_model)
-    # dnn_model.add(Flatten())
-    dnn_model.add(Dense(512, activation='relu'))
-    dnn_model.add(Dense(5, activation='softmax'))
+    inputs = keras.Input(shape=input_shape)
+    x = layers.Rescaling(1 / 127.5, offset=-1)(inputs)
+    x = backbone(x, training=False)
+    x = layers.Dense(cfg.model.dense_units, activation="relu")(x)
+    x = layers.Dropout(cfg.model.dropout)(x)
+    outputs = layers.Dense(num_classes, activation="softmax")(x)
 
-    dnn_model.compile(optimizer=Adam(), loss='sparse_categorical_crossentropy', metrics=['accuracy'])
-    return dnn_model
+    model = keras.Model(inputs, outputs, name="flower_classifier")
+
+    model.compile(
+        optimizer=keras.optimizers.Adam(
+            learning_rate=cfg.model.learning_rate
+        ),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"]
+    )
+
+    return model
 
 
-def train_model(dnn_model, train_set, validation_set, epochs=10):
-    """Train the model and return the training history."""
-    history = dnn_model.fit(
+def train_model(model: keras.Model, train_set, validation_set, cfg: DictConfig):
+    """Train the model with early stopping."""
+    early_stopping = keras.callbacks.EarlyStopping(
+        monitor="val_loss",
+        patience=cfg.model.patience,
+        restore_best_weights=True
+    )
+
+    return model.fit(
         train_set,
         validation_data=validation_set,
-        epochs=epochs
+        epochs=cfg.model.epochs,
+        callbacks=[early_stopping]
     )
-    return history
-
-
-def predict_image(dnn_model, image_path, image_cat):
-    """Run inference on a single image and print the predicted category."""
-    image = cv2.imread(str(image_path))
-    image_resized = cv2.resize(image, (HEIGHT, WIDTH))
-    image = np.expand_dims(image_resized, axis=0)
-    print(image.shape)
-
-    model_pred = dnn_model.predict(image)
-    print(model_pred)
-    predicted_class = image_cat[np.argmax(model_pred)]
-    print("The predicted category is", predicted_class)
-    return predicted_class
-
-
-def main():
-    augmented_data = get_augmented_data_dir()
-    train_set, validation_set, image_cat = load_datasets(augmented_data)
-    dnn_model = build_model()
-    train_model(dnn_model, train_set, validation_set)
-
-    sample_image = list((augmented_data / 'sunflowers').glob('*'))[1]
-    predict_image(dnn_model, sample_image, image_cat)
-
-
-if __name__ == "__main__":
-    main()

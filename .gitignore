@@ -26,3 +26,6 @@ multirun/
 
 # Secrets
 .env
+
+# Generated training artifacts
+models/
