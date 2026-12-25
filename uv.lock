@@ -1512,6 +1512,8 @@ dependencies = [
     { name = "numpy" },
     { name = "opencv-python-headless" },
     { name = "optuna" },
+    { name = "pillow" },
+    { name = "python-multipart" },
     { name = "scikit-learn" },
     { name = "tensorflow" },
 ]
@@ -1535,6 +1537,8 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "opencv-python-headless", specifier = ">=5.1.0.95" },
     { name = "optuna", specifier = ">=5.1.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "scikit-learn", specifier = ">=1.10.0" },
     { name = "tensorflow", specifier = ">=2.22.1" },
 ]

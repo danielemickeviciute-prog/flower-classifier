@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flower Classifier</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="container">
+    <h1>Flower Classifier</h1>
+    <p>Upload a flower photograph to identify its type.</p>
+
+    <form action="/predict" method="post" enctype="multipart/form-data">
+        <label for="file">Choose a flower photograph</label>
+        <input type="file" id="file" name="file" accept="image/*" required>
+        <small>Maximum file size: 5 MB</small>
+        <button type="submit">Classify flower</button>
+    </form>
+
+    {% if error %}
+        <div class="error">{{ error }}</div>
+    {% endif %}
+
+    {% if result %}
+        <section class="result">
+            <h2>{{ result.label | capitalize }}</h2>
+            <p>Model confidence: {{ (result.confidence * 100) | round(2) }}%</p>
+
+            <h3>Class probabilities</h3>
+
+            {% for label, probability in result.probabilities.items() %}
+                <div class="probability">
+                    <div class="probability-label">
+                        <span>{{ label | capitalize }}</span>
+                        <span>{{ (probability * 100) | round(2) }}%</span>
+                    </div>
+                    <progress value="{{ probability }}" max="1"></progress>
+                </div>
+            {% endfor %}
+        </section>
+    {% endif %}
+</main>
+</body>
+</html>

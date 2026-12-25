@@ -90,5 +90,6 @@ def train_model(model: keras.Model, train_set, validation_set, cfg: DictConfig):
         train_set,
         validation_data=validation_set,
         epochs=cfg.model.epochs,
-        callbacks=[early_stopping]
+        callbacks=[early_stopping],
+        shuffle=False
     )

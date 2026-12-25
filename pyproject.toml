@@ -12,6 +12,8 @@ dependencies = [
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
     "optuna>=5.1.0",
+    "pillow>=13.0.0",
+    "python-multipart>=0.0.37",
     "scikit-learn>=1.10.0",
     "tensorflow>=2.22.1",
 ]
@@ -23,3 +25,14 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 75

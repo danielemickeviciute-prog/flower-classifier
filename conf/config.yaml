@@ -43,3 +43,9 @@ tuning:
   dropout_max: 0.5
   learning_rate_min: 0.00001
   learning_rate_max: 0.001
+
+web:
+  templates_dir: templates
+  static_dir: static
+  max_upload_bytes: 5242880
+  max_image_pixels: 20000000
