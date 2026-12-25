@@ -1,7 +1,7 @@
-import tensorflow as tf
+from pathlib import Path
+
 from hydra.utils import to_absolute_path
 from omegaconf import DictConfig
-from pathlib import Path
 from tensorflow import keras
 from tensorflow.keras import layers
 

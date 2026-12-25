@@ -8,7 +8,7 @@ import mlflow
 import numpy as np
 from hydra.utils import to_absolute_path
 from omegaconf import DictConfig
-from sklearn.metrics import classification_report, ConfusionMatrixDisplay
+from sklearn.metrics import ConfusionMatrixDisplay, classification_report
 from tensorflow import keras
 
 from src.train import configure_mlflow

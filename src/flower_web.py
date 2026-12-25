@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.staticfiles import StaticFiles
@@ -8,7 +9,6 @@ from omegaconf import OmegaConf
 from PIL import Image
 
 from src.predict import FlowerClassifier
-
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
@@ -63,7 +63,7 @@ def create_app(classifier=None) -> FastAPI:
         )
 
     @app.post("/predict")
-    def predict(request: Request, file: UploadFile = File(...)):
+    def predict(request: Request, file: Annotated[UploadFile, File()]):
         """Displayed the classification result on the web page."""
         try:
             result = classify_upload(request, file)
@@ -82,7 +82,7 @@ def create_app(classifier=None) -> FastAPI:
         )
 
     @app.post("/api/predict")
-    def predict_api(request: Request, file: UploadFile = File(...)):
+    def predict_api(request: Request, file: Annotated[UploadFile, File()]):
         """Returned classification results as JSON."""
         return classify_upload(request, file)
 
