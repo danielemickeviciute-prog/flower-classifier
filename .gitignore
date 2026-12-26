@@ -29,3 +29,7 @@ multirun/
 
 # Generated training artifacts
 models/
+
+# Google Cloud credentials
+gha-creds-*.json
+flower-classifier-518918-*.json

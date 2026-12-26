@@ -24,3 +24,7 @@ multirun/
 models/*
 !models/flower_classifier.keras
 !models/classes.json
+
+# Google Cloud credentials
+gha-creds-*.json
+flower-classifier-518918-*.json

@@ -4,17 +4,9 @@
 
 This project implements an end-to-end machine learning workflow for flower image classification as part of the Data & AI 6 MLOps portfolio exercise.
 
-The application uses a MobileNetV2 transfer learning model and provides a FastAPI web interface where users can upload flower photographs and receive predictions with confidence scores.
+It uses MobileNetV2 transfer learning to classify five flower categories: daisies, dandelions, roses, sunflowers and tulips.
 
-The project includes dataset versioning, configurable model training, experiment tracking, hyperparameter optimization, automated testing, containerization and cloud deployment.
-
-## Supported Flower Classes
-
-- Daisy
-- Dandelion
-- Roses
-- Sunflowers
-- Tulips
+The trained model is accessible through a FastAPI web application, packaged using Docker and deployed to Google Cloud Run.
 
 ## Links
 
@@ -28,35 +20,31 @@ The project includes dataset versioning, configurable model training, experiment
 
 | Technology | Purpose |
 |---|---|
-| Python 3.12 | Programming language |
+| Python 3.12 and uv | Language and dependency management |
 | TensorFlow / Keras | Model training and inference |
 | MobileNetV2 | Transfer learning |
 | Hydra | Configuration management |
+| DVC | Dataset versioning |
 | MLflow | Experiment tracking |
 | Optuna | Hyperparameter optimization |
-| DVC | Dataset versioning |
 | FastAPI | Web application and REST API |
-| Pytest | Automated testing |
-| Ruff | Static code analysis |
-| uv | Dependency management |
-| Docker | Containerization |
-| Docker Hub | Container registry |
+| Pytest and Ruff | Testing and static code analysis |
+| Docker and Docker Hub | Containerization and distribution |
 | GitHub Actions | CI/CD |
 | Google Cloud Run | Cloud deployment |
 
 ## Dataset Preparation
 
-The original flower image dataset contains five flower categories.
+The original flower dataset is divided into stratified training, validation and test sets using an approximate 70/15/15 split.
 
-The dataset preparation pipeline includes:
+The following augmentation techniques are applied exclusively to the training set:
 
-- Downloading and extracting the original dataset.
-- Collecting images and their class labels.
-- Creating training, validation and test splits.
-- Applying data augmentation to training images.
-- Versioning the prepared dataset using DVC.
+- Horizontal flipping.
+- Random rotation.
+- Random zoom.
+- Random contrast.
 
-The prepared dataset contains:
+Two augmented copies are generated for each original training image.
 
 | Split | Number of images |
 |---|---:|
@@ -65,50 +53,32 @@ The prepared dataset contains:
 | Test | 551 |
 | Total | 8,808 |
 
-The validation and test sets are kept separate from augmented training data to support reliable evaluation.
+Validation and test images are not augmented to prevent data leakage.
 
-## Configuration Management
+The prepared dataset is tracked locally using DVC. Dataset metadata is committed to Git through `data/flowers.dvc`, while the image files are managed outside Git.
 
-Hydra is used to manage configuration through `conf/config.yaml`.
+## Model Architecture and Optimization
 
-Configuration includes dataset paths, image dimensions, training parameters and model hyperparameters.
+The classifier uses MobileNetV2 pretrained on ImageNet as a frozen feature extraction backbone, followed by a classification head.
 
-This allows experiments to be performed without hardcoding configuration values into the training code.
+Early stopping is used to reduce overfitting.
 
-## Model Architecture
+Optuna performs five hyperparameter optimization trials using validation accuracy as the optimization objective.
 
-The classifier uses MobileNetV2 pretrained on ImageNet as its feature extraction backbone.
-
-A classification head is added for predicting the five flower categories.
-
-Transfer learning reduces the amount of training required compared with training a convolutional neural network from scratch.
-
-## Experiment Tracking
-
-MLflow records training experiments, hyperparameters, training metrics and validation metrics.
-
-The baseline and hyperparameter optimization experiments are tracked separately, allowing their results to be compared.
-
-Final evaluation results are also logged to MLflow.
-
-Evaluation reports are available in the `reports/`directory.
-
-## Hyperparameter Optimization
-
-Optuna is used to optimize the model hyperparameters based on validation accuracy.
-
-| Parameter | Baseline | Selected model |
+| Parameter | Baseline | Optimized |
 |---|---:|---:|
 | Dense units | 256 | 128 |
 | Dropout | 0.30 | 0.3654 |
 | Learning rate | 0.001 | 0.00027475 |
 | Validation accuracy | 85.82% | 88.91% |
 
-The selected model improved validation accuracy by 3.09 percentage points compared with the baseline.
+Hyperparameter optimization improved validation accuracy by 3.09 percentage points.
+
+Model selection is performed using the validation dataset. The independent test dataset is reserved for final evaluation.
 
 ## Final Model Evaluation
 
-The selected model was evaluated on a separate test set of 551 images.
+The selected model was evaluated on 551 independent test images.
 
 | Metric | Result |
 |---|---:|
@@ -133,12 +103,28 @@ The selected model was evaluated on a separate test set of 551 images.
 
 ![Confusion matrix](reports/confusion_matrix.png)
 
-### Evaluation Artifacts
+### Evaluation Reports
 
 - [Test metrics](reports/test_metrics.json)
 - [Classification report](reports/classification_report.txt)
 - [Classification report JSON](reports/classification_report.json)
 - [Hyperparameter tuning results](reports/tuning_results.json)
+- [Individual Optuna trials](reports/tuning_trials.csv)
+
+## Configuration and Experiment Tracking
+
+Hydra manages configuration through `conf/config.yaml`, including dataset paths, augmentation parameters, image dimensions, model hyperparameters, training settings and output paths.
+
+MLflow tracks:
+
+- Baseline and Optuna experiments.
+- Training and validation metrics.
+- Hyperparameters and configuration.
+- Trained model artifacts and class labels.
+- Accuracy, loss and optimization history plots.
+- Final evaluation metrics and reports.
+
+Experiment tracking is performed locally.
 
 ## Project Structure
 
@@ -168,8 +154,9 @@ flower-classifier/
 ├── templates/
 │   └── index.html
 ├── tests/
-├── Dockerfile
 ├── .dockerignore
+├── .gitignore
+├── Dockerfile
 ├── pyproject.toml
 ├── uv.lock
 └── README.md
@@ -177,24 +164,19 @@ flower-classifier/
 
 ## Local Installation
 
-Clone the repository:
+Requires Python 3.12, Git and uv.
 
 ```bash
 git clone https://github.com/danielemickeviciute-prog/flower-classifier.git
 cd flower-classifier
-```
-
-Install the project dependencies:
-
-```bash
 uv sync --locked
 ```
 
-### Download the Trained Model
+### Run the Web Application
 
-Download `flower_classifier.keras` and `classes.json` from the `model-v1` GitHub Release.
+Download `flower_classifier.keras` and `classes.json` from the [model-v1 GitHub Release](https://github.com/danielemickeviciute-prog/flower-classifier/releases/tag/model-v1).
 
-Place both files inside a local `models/` directory.
+Place both files inside the `models/` directory:
 
 ```text
 models/
@@ -202,71 +184,87 @@ models/
 └── classes.json
 ```
 
-The trained model is distributed separately from the source code so the application can be deployed without retraining.
-
-### Dataset Versioning
-
-The prepared dataset is tracked locally using DVC. The dataset metadata is committed to Git, while the image files are managed outside Git.
-
-Check the dataset status:
-
-```bash
-uv run dvc status
-```
-
-### Experiment Tracking
-
-Start the local MLflow tracking server:
-
-```bash
-uv run mlflow server --host 127.0.0.1 --port 5000
-```
-
-Open:
-
-```text
-http://127.0.0.1:5000
-```
-
-### Model Training and Evaluation
-
-With the dataset prepared and MLflow running, execute the training, tuning and evaluation modules:
-
-```bash
-uv run python -m src.train
-uv run python -m src.tune
-uv run python -m src.evaluate
-```
-
-## Running the Web Application
+Start the application:
 
 ```bash
 uv run uvicorn src.flower_web:app --host 0.0.0.0 --port 8000
 ```
 
-Open:
+Open `http://localhost:8000`.
 
-```text
-http://localhost:8000
-```
-
-Upload a flower photograph to receive a predicted class, confidence score and probabilities for all five classes.
+The application returns the predicted flower class, model confidence and probabilities for all five classes. It validates uploaded images and enforces a maximum upload size of 5 MB.
 
 ### API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/` | Web application |
-| GET | `/health` | Application health check |
-| GET | `/docs` | Interactive API documentation |
-| POST | `/predict` | Web-based prediction |
-| POST | `/api/predict` | JSON prediction response |
+| GET | `/health` | Health check |
+| GET | `/docs` | Swagger documentation |
+| POST | `/predict` | Web prediction |
+| POST | `/api/predict` | JSON prediction |
 
-The application validates uploaded images and enforces a maximum upload size of 5 MB.
+The training dataset and MLflow server are not required for inference.
 
-## Automated Testing
+## Reproducing the Experiments
 
-The test suite covers dataset preparation, model construction, training, tuning, evaluation, prediction and web application functionality.
+Retraining is optional because the trained model is already available through GitHub Releases.
+
+### Dataset Preparation
+
+If the dataset is available in the local DVC cache:
+
+```bash
+uv run dvc checkout
+```
+
+Otherwise, generate the dataset:
+
+```bash
+uv run python -m src.flower_data
+```
+
+Skip dataset generation if `data/flowers/` already exists.
+
+Check dataset versioning:
+
+```bash
+uv run dvc status
+```
+
+### MLflow
+
+Start MLflow in a separate terminal:
+
+```bash
+uv run mlflow server --host 127.0.0.1 --port 5000
+```
+
+Dashboard: `http://127.0.0.1:5000`.
+
+Keep MLflow running during training, tuning and evaluation.
+
+If port 5000 is unavailable, use another port and update `mlflow.tracking_uri` in the Hydra configuration accordingly.
+
+### Training, Tuning and Evaluation
+
+Run the following commands in order, waiting for each to complete successfully:
+
+```bash
+uv run python -m src.train paths.model_dir=models/reproduction
+
+uv run python -m src.tune paths.model_dir=models/reproduction
+
+uv run python -m src.evaluate paths.model_dir=models/reproduction paths.report_dir=models/reproduction/reports
+```
+
+A separate output directory protects the original trained model and evaluation reports from being overwritten.
+
+Use a new output directory for each independent reproduction experiment. Results may vary across environments.
+
+## Testing and Code Quality
+
+The test suite covers dataset preparation, model training, hyperparameter optimization, evaluation, image prediction and FastAPI endpoints.
 
 Run the tests:
 
@@ -280,31 +278,25 @@ Run the tests with coverage:
 uv run pytest --cov=src --cov-report=term-missing --cov-fail-under=75
 ```
 
-Final local test results:
-
-- 25 tests passed.
-- Total code coverage: 98.69%.
-- Required coverage threshold: 75%.
-
-## Static Code Analysis
-
-Ruff is used to check Python code quality.
+Run static code analysis:
 
 ```bash
 uv run ruff check src tests
 ```
 
+### Test Results
+
+| Metric | Result |
+|---|---:|
+| Tests passed | 25 |
+| Code coverage | 98.69% |
+| Required coverage | 75% |
+
 ## Docker
 
-The application is packaged as a Docker container.
+The published Docker image includes the application, trained model and required dependencies. No retraining is required.
 
-The published image is available at:
-
-```text
-dynce/flower-classifier:latest
-```
-
-Pull and run the published image:
+Pull and run the image:
 
 ```bash
 docker pull --platform linux/amd64 dynce/flower-classifier:latest
@@ -314,45 +306,43 @@ docker run --rm --platform linux/amd64 -p 8000:8000 dynce/flower-classifier:late
 
 Open `http://localhost:8000`.
 
+Alternatively, after downloading the trained model files, build the image locally:
+
+```bash
+docker build -t flower-classifier:local .
+docker run --rm -p 8000:8000 flower-classifier:local
+```
+
 ## CI/CD
 
-Three GitHub Actions workflows automate testing, container publishing and cloud deployment.
+GitHub Actions provides three workflows:
 
-### Code Quality and Tests
+| Workflow | Purpose |
+|---|---|
+| `test.yml` | Ruff, Pytest and minimum coverage verification |
+| `docker.yml` | Build, test and publish the Docker image |
+| `deploy.yml` | Deploy the published image to Google Cloud Run |
 
-Triggered by pushes and pull requests to `main`.
+The Docker publishing workflow runs after successful code quality checks and tests on the main branch, excluding pull request runs.
 
-- Configure the Python environment.
-- Install project dependencies.
-- Run Ruff.
-- Execute pytest.
-- Enforce a minimum test coverage of 75%.
+The cloud deployment workflow is manually triggered.
 
-### Build and Publish Docker Image
-
-Triggered after successful CI execution for changes
-on the main branch.
-
-- Download the trained model from GitHub Releases.
-- Build the Docker image.
-- Start the container.
-- Verify the health endpoint.
-- Authenticate with Docker Hub.
-- Publish the Docker image.
-
-### Deploy to Cloud Run
-
-Triggered manually through GitHub Actions.
-
-- Authenticate with Google Cloud.
-- Deploy the published Docker image.
-- Verify the deployed health endpoint.
+```mermaid
+flowchart TD
+    A[Push to main] --> B[Static Code Analysis]
+    B --> C[Tests and Coverage]
+    C --> D[Download Model Artifacts]
+    D --> E[Build and Test Docker Image]
+    E --> F[Publish to Docker Hub]
+    F --> G[Manual Cloud Deployment]
+    G --> H[Google Cloud Run]
+```
 
 Authentication credentials are stored in GitHub Actions secrets and are not committed to the repository.
 
 ## Cloud Deployment
 
-The application is deployed to Google Cloud Run.
+The application is deployed to Google Cloud Run using the published Docker image.
 
 | Setting | Value |
 |---|---|
@@ -363,14 +353,13 @@ The application is deployed to Google Cloud Run.
 | Container port | 8000 |
 | Minimum instances | 0 |
 | Maximum instances | 2 |
-| Public access | Enabled |
 
-The service can scale down when unused to reduce unnecessary resource consumption.
+The service can scale down to zero instances when unused.
+
+**Public application:** [Flower Classifier](https://flower-web-629206147359.europe-west1.run.app)
 
 ## Conclusion
 
-The project demonstrates the complete machine learning lifecycle, starting with dataset preparation and ending with a publicly accessible cloud application.
+The project demonstrates the complete MLOps lifecycle, from dataset preparation and model optimization to automated testing, containerization and cloud deployment.
 
-Hyperparameter optimization improved the baseline validation accuracy from 85.82% to 88.91%, while the selected model achieved 87.66% accuracy on the independent test set.
-
-The use of automated testing, configuration management, experiment tracking, data versioning and CI/CD supports a reproducible and maintainable MLOps workflow.
+The optimized model achieved 87.66% accuracy on the independent test dataset, while automated test coverage reached 98.69%, exceeding the required threshold of 75%.
