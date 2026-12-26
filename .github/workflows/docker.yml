@@ -1,0 +1,72 @@
+name: Build and Publish Docker Image
+
+on:
+  workflow_run:
+    workflows: ["Code Quality and Tests"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request'
+
+    runs-on: ubuntu-latest
+
+    env:
+      IMAGE_NAME: dynce/flower-classifier:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Download trained model
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p models
+          gh release download model-v1 \
+            --pattern "flower_classifier.keras" \
+            --pattern "classes.json" \
+            --dir models \
+            --clobber
+
+          test -s models/flower_classifier.keras
+          test -s models/classes.json
+
+      - name: Build Docker image
+        run: docker build -f dockerfile -t "$IMAGE_NAME" .
+
+      - name: Test Docker container
+        run: |
+          docker run -d --name flower-test \
+            -p 8000:8000 "$IMAGE_NAME"
+
+          curl --fail --retry 30 \
+            --retry-all-errors --retry-delay 2 \
+            --max-time 5 \
+            http://localhost:8000/health
+
+      - name: Remove test container
+        if: always()
+        run: |
+          docker logs flower-test || true
+          docker rm -f flower-test || true
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKER_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$DOCKER_TOKEN" | docker login \
+            -u "$DOCKER_USERNAME" --password-stdin
+
+      - name: Publish Docker image
+        run: docker push "$IMAGE_NAME"
