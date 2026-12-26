@@ -42,7 +42,7 @@ jobs:
           test -s models/classes.json
 
       - name: Build Docker image
-        run: docker build -f dockerfile -t "$IMAGE_NAME" .
+        run: docker build -f Dockerfile -t "$IMAGE_NAME" .
 
       - name: Test Docker container
         run: |
